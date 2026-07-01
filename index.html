@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AWL 対策アプリ</title>
+    <style>
+        body { font-family: sans-serif; margin: 20px; background-color: #f9f9f9; color: #333; }
+        .container { max-width: 600px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1); position: relative; }
+        h1, h2 { text-align: center; color: #2c3e50; }
+        textarea { width: 100%; height: 150px; margin-bottom: 10px; box-sizing: border-box; padding: 10px; border: 1px solid #ccc; border-radius: 4px; }
+        select { width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 4px; font-size: 16px; background-color: #fff; cursor: pointer; color: #2c3e50; font-weight: bold; }
+        button { width: 100%; padding: 12px; background-color: #3498db; color: white; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; margin-bottom: 10px; font-weight: bold; }
+        button:hover { background-color: #2980b9; }
+        .mode-btn { background-color: #e67e22; }
+        .mode-btn:hover { background-color: #d35400; }
+        .quiz-area, .result-area { display: none; }
+        .question { font-size: 24px; font-weight: bold; margin: 20px 0; text-align: center; color: #2c3e50; }
+        .part-of-speech { font-size: 16px; color: #7f8c8d; font-weight: normal; margin-top: 5px; }
+        input[type="url"] { width: 100%; padding: 10px; font-size: 18px; margin-bottom: 10px; box-sizing: border-box; text-align: center; border: 2px solid #bdc3c7; border-radius: 4px; }
+        input[type="url"]:focus { border-color: #3498db; outline: none; }
+        .feedback { text-align: center; font-size: 48px; font-weight: bold; height: 60px; margin: 5px 0; }
+        .feedback.correct { color: #2ecc71; }
+        .feedback.incorrect { color: #e74c3c; }
+        .correct-answer-display { text-align: center; font-size: 18px; color: #2c3e50; font-weight: bold; margin-bottom: 15px; min-height: 25px; }
+        .audio-btn { background: none; border: none; color: #3498db; font-size: 22px; cursor: pointer; padding: 0 5px; vertical-align: middle; display: inline-block; width: auto; margin: 0; }
+        .audio-btn:hover { color: #2980b9; }
+        .score { font-size: 22px; text-align: center; font-weight: bold; margin: 20px 0; color: #2c3e50; }
+        .wrong-list { background: #fdf2f2; padding: 15px; border-radius: 4px; border-left: 5px solid #e74c3c; margin-bottom: 20px; }
+        .info { font-size: 14px; color: #7f8c8d; margin-bottom: 10px; }
+        
+        /* タイマー用スタイル */
+        .timer-display { font-size: 18px; font-weight: bold; color: #e74c3c; text-align: center; margin-top: 5px; }
+        
+        /* 設定エリアのスタイル */
+        .setting-box { background-color: #f0f3f4; padding: 10px 15px; border-radius: 4px; margin-bottom: 15px; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .setting-box input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; margin: 0; }
+        .setting-box label { cursor: pointer; font-weight: bold; color: #34495e; }
+
+        /* 白黒シンプルでフラットなホームボタン */
+        .home-btn { position: absolute; top: 20px; right: 20px; font-size: 24px; background: none; border: none; color: #333; cursor: pointer; width: auto; height: auto; padding: 0; margin: 0; }
+        .home-btn:hover { color: #7f8c8d; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <button id="global-home-btn" class="home-btn" onclick="backToSetup()" style="display: none;" title="ホームに戻る">🏠</button>
+
+    <h1>AWL 対策アプリ</h1>
+
+    <div id="setup-area">
+        <h2>【1】単語リストを選択または入力</h2>
+        
+        <select id="list-selector" onchange="handleListSelect()">
+            <option value="custom">▼ 選択してください（または直接テキスト入力）</option>
+            <option value="awl1">AWL1</option>
+            <option value="awl2">AWL2</option>
+            <option value="awl3">AWL3</option>
+            <option value="awl4">AWL4</option>
+            <option value="awl5">AWL5</option>
+            <option value="awl6">AWL6</option>
+            <option value="awl7">AWL7</option>
+            <option value="awl8">AWL8</option>
+            <option value="awl9">AWL9</option>
+        </select>
+
+        <textarea id="word-input" placeholder="メニューから選ぶか、ここに「りんご 名詞 apple」のように1行ずつ入力してください。"></textarea>
+        
+        <div class="setting-box">
+            <input type="checkbox" id="auto-play-setting" checked>
+            <label for="auto-play-setting">解答時に音声を自動再生する</label>
+        </div>
+
+        <button onclick="startTest('all')">全単語でテスト</button>
+        <button class="mode-btn" onclick="startTest('20')">20問テスト（3分30秒）</button>
+        <button id="retry-mode-btn" style="background-color: #9b59b6; display: none;" onclick="startTest('retry')">間違えた単語だけでテスト</button>
+    </div>
+
+    <div id="quiz-area" class="quiz-area">
+        <h2 id="mode-title">通常テスト</h2>
+        <div id="progress" class="info" style="text-align: center;"></div>
+        <div id="timer" class="timer-display" style="display: none;">残り時間: 03:30</div>
+        <div class="question">
+            <div id="question-text">日本語</div>
+            <div id="pos-text" class="part-of-speech">（品詞）</div>
+        </div>
+        <input type="url" id="answer-input" placeholder="回答を入力" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" autofocus>
+        <button id="submit-btn" onclick="checkAnswer()">決定</button>
+        <div id="feedback" class="feedback"></div>
+        <div id="correct-answer-display" class="correct-answer-display"></div>
+    </div>
+
+    <div id="result-area" class="result-area">
+        <h2>テスト結果</h2>
+        <div class="score" id="score-text"></div>
+        
+        <div id="wrong-words-container" class="wrong-list" style="display: none;">
+            <h3>間違えた単語リスト：</h3>
+            <ul id="wrong-words-list"></ul>
+        </div>
+
+        <button onclick="startTest('all')">全単語でテスト</button>
+        <button class="mode-btn" onclick="startTest('20')">20問テスト（3分30秒）</button>
+        <button id="result-retry-btn" style="background-color: #9b59b6; display: none;" onclick="startTest('retry')">間違えた単語だけでテスト</button>
+        <button onclick="backToSetup()" style="margin-top: 10px; background-color: #95a5a6;">トップ（リスト入力）に戻る</button>
+    </div>
+</div>
+
+<script>
+    // 内蔵データオブジェクト
+    const awlData = {
+        awl1: `分析 名詞 analysis\nアプローチ／方法 名詞 approach\n分野／地域 名詞 area\n評価／査定 名詞 assessment\n～だと仮定する 動詞 assume\n権限／権威 名詞 authority\n利用できる 形容詞 available\n利益／恩恵 名詞 benefit\n概念 名詞 concept\n一貫した／矛盾しない 形容詞 consistent\n憲法の 形容詞 constitutional\n文脈／状況 名詞 context\n契約 名詞 contract\n作り出す／作成する 動詞 create\nデータ 名詞 data\n定義 名詞 definition\n～に由来する 形容詞 derived\n分布／配分 名詞 distribution\n経済の 形容詞 economic\n環境 名詞 environment\n確立した 形容詞 established\n見積もる 動詞 estimate\n証拠 名詞 evidence\n輸出する 動詞 export\n要因 名詞（複数） factors\n財政の／金銭の 形容詞 financial\n公式 名詞 formula\n機能 名詞 function\n特定された 形容詞 identified\n収入 名詞 income\n示す 動詞 indicate\n個人 名詞 individual\n解釈 名詞 interpretation\n関与している 形容詞 involved\n問題（点） 名詞（複数） issues\n労働 名詞 labour(Br)labour(Am)\n法的な 形容詞 legal\n法律（制定） 名詞 legislation\n主要な／重大な 形容詞 major\n方法 名詞 method\n起こる 動詞 occur\nパーセント 名詞 percent\n期間 名詞 period\n方針／規定 名詞 policy\n原則 名詞 principle\n手順 名詞 procedure\n過程／プロセス 名詞 process\n必須の／求められる 形容詞 required\n研究 名詞 research\n返答／反応 名詞 response\n役割 名詞 role\n章／節 名詞 section\n部門／分野 名詞 sector\n重要な／大きい 形容詞 significant\n似ている 形容詞 similar\n情報源／出所 名詞 source\n具体的な 形容詞 specific\n構成／構造 名詞 structure\n理論 名詞 theory\n変数 名詞（複数） variables`,
+        awl2: `達成する 動詞 achieve\n習得／獲得 名詞 acquisition\n管理／運営（当局） 名詞 administration\n影響を与える 動詞 affect\n適切な 形容詞 appropriate\n側面（複数） 名詞（複数） aspects\n援助／支援 名詞 assistance\n分類（複数） 名詞（複数） categories\n章 名詞 chapter\n委員会 名詞 commission\n地域社会／共同体 名詞 community\n複雑な 形容詞 complex\nコンピューター 名詞 computer\n結論 名詞 conclusion\n実施する 動詞 conduct\n結果（多くは悪い結果） 名詞 consequences\n建設／工事 名詞 construction\n消費者 名詞 consumer\n信用／功績 名詞 credit\n文化の 形容詞 cultural\n設計／デザイン 名詞 design\n区別 名詞 distinction\n要素（複数） 名詞（複数） elements\n方程式 名詞 equation\n評価 名詞 evaluation\n特徴（複数） 名詞（複数） features\n最終の 形容詞 final\n集中／焦点 名詞 focus\n影響 名詞 impact\nけが 名詞 injury\n研究所／機関 名詞 institute\n投資 名詞 investment\n品目／項目（複数） 名詞（複数） items\n学術誌／雑誌 名詞 journal\n維持管理／保守 名詞 maintenance\n通常の／正常な 形容詞 normal\n得た／入手した 形容詞 obtained\n参加 名詞 participation\n～と受け取られた 形容詞 perceived\n前向きな／肯定的な 形容詞 positive\n潜在的な 形容詞 potential\n以前の 形容詞 previous\n主な／主要な 形容詞 primary\n購入する 動詞 purchase\n範囲 名詞 range\n地域 名詞 region\n規則（複数） 名詞（複数） regulations\n関連のある 形容詞 relevant\n住民 名詞 resident\n資源（複数） 名詞（複数） resources\n制限された 形容詞 restricted\n安全／警備 名詞 security\nseek（求める）の過去形・過去分詞 動詞 sought\n選ぶ 動詞 select\n場所／サイト 名詞 site\n戦略（複数） 名詞（複数） strategies\n調査 名詞 survey\n文章／テキスト 名詞 text\n伝統的な 形容詞 traditional\n移す／移転する／送金する 動詞 transfer`,
+        awl3: `代わりの／別の選択肢の 形容詞 alternative\n状況 名詞（複数） circumstances\nコメント／意見 名詞（複数） comments\n補償／賠償 名詞 compensation\n構成要素 名詞（複数） components\n同意 名詞 consent\nかなりの／相当な 形容詞 considerable\n絶え間ない／一定の 形容詞 constant\n制約 名詞（複数） constraints\n貢献 名詞 contribution\n慣習／慣例 名詞 convention\n調整／連携 名詞 coordination\n中心的な 形容詞 core\n企業の 形容詞 corporate\n対応する 形容詞 corresponding\n基準 名詞（複数） criteria\n控除／差し引き 名詞 deduction\n示す／実演する 動詞 demonstrate\n書類／文書 名詞 document\n支配的な／主要な 形容詞 dominant\n強調 名詞 emphasis\n確実にする 動詞 ensure\n除外された 形容詞 excluded\n枠組み 名詞 framework\n資金 名詞（複数） funds\n性別（社会的・心理的な性） 名詞 gender\n図解された／例で示された 形容詞 illustrated\n移民（出入国） 名詞 immigration\n暗に示す 動詞（三人称単数現在形） implies\n最初の 形容詞 initial\n例 名詞 instance\n交流／相互作用 名詞 interaction\n正当化／理由 名詞 justification\n層 名詞 layer\n関係／つながり 名詞 link\n場所／位置 名詞 location\n最大の 形容詞 maximum\n少数派／少数民族 名詞（複数） minorities\n否定的な／悪い 形容詞 negative\n結果 名詞（複数） outcomes\n提携／協力関係 名詞 partnership\n哲学／考え方 名詞 philosophy\n身体の 形容詞 physical\n比率／割合 名詞 proportion\n公表された／出版された 形容詞 published\n反応 名詞 reaction\n登録された 形容詞 registered\n依存 名詞 reliance\n取り除かれた 形容詞 removed\nBr制度／計画_Am企画／陰謀 名詞 scheme\n順序 名詞 sequence\n変化 名詞 shift\n指定された／明記された 形容詞 specified\n十分な 形容詞 sufficient\n課題／作業 名詞 task\n技術的な 形容詞 technical\n技法／手法 名詞（複数） techniques\n技術／テクノロジー 名詞 technology\n妥当性／正当性 名詞 validity\n量／（売上などの）規模 名詞 volume`,
+        awl4: `アクセス／利用する権利 名詞 access\n十分な 形容詞 adequate\n年1回の／年次の 形容詞 annual\n明らかな 形容詞 apparent\n近似する／概算する 動詞（過去・過去分詞） approximated\n態度／考え方 名詞（複数） attitudes\n帰属／起因（～のもの・せいだとする） 動詞（過去形） attributed\n市民の／民間の 形容詞 civil\n規範／コード 名詞 code\n約束／責任ある関与 名詞 commitment\nコミュニケーション 名詞 communication\n集中 名詞 concentration\n会議／学会 名詞 conference\n対比 名詞 contrast\n循環／周期 名詞 cycle\n議論 名詞 debate\n～にもかかわらず 前置詞 despite\n側面／寸法／規模 名詞（複数） dimensions\n国内の 形容詞 domestic\n現れた／明らかになった 動詞（過去形） emerged\n誤り 名詞 error\n民族の 形容詞 ethnic\n目標 名詞（複数） goals\n当然／容認（～を当然と思う） 動詞（過去形） granted\nそれゆえに 副詞 hence\n仮説 名詞 hypothesis\n実施／導入 名詞 implementation\n示唆／影響／含意 名詞（複数） implications\n課した／押しつけた 動詞（過去形） imposed\n統合／一体化 名詞 integration\n内部の 形容詞 internal\n調査 名詞 investigation\n仕事 名詞 job\nラベル／表示 名詞 label\n仕組み 名詞 mechanism\n明白な 形容詞 obvious\n職業の／業務上の 形容詞 occupational\n選択肢 名詞 option\n生産量／出力 名詞 output\n全体として 副詞 overall\n平行の 形容詞 parallel\n条件／範囲（パラメータ） 名詞（複数） parameters\n段階 名詞 phase\n予測した 動詞（過去形） predicted\n主要な 形容詞 principal\n事前の 形容詞 prior\n専門的な 形容詞 professional\n計画／プロジェクト 名詞 project\n促進する 動詞 promote\n政治体制／制度 名詞 regime\n解決／決議 名詞 resolution\n保った／保持した 動詞（過去形） retained\n一連／シリーズ 名詞 series\n統計 名詞（複数） statistics\n状況／地位 名詞 status\nストレス 名詞 stress\nその後の 形容詞 subsequent\n金額（合計） 名詞 sum\n要約 名詞 summary\n着手した／引き受けた 動詞（過去分詞） undertaken`,
+        awl5: `学問の／大学の 形容詞 academic\n調整／適応 名詞 adjustment\n変える 動詞 alter\n修正（案） 名詞 amendment\n気づいている 形容詞 aware\n能力／収容力 名詞 capacity\n課題／挑戦 名詞 challenge\n条項 名詞 clause\n化合物 名詞（複数） compounds\n対立／衝突 名詞 conflict\n相談／協議 名詞 consultation\n連絡／接触 名詞 contact\n減少 名詞 decline\n裁量／慎重な判断 名詞 discretion\n下書き／草案 名詞 draft\n可能にする 動詞 enable\nエネルギー 名詞 energy\n施行／取り締まり 名詞 enforcement\n実体／組織（法人） 名詞（複数） entities\n同等の 形容詞 equivalent\n進化／発展 名詞 evolution\n拡大 名詞 expansion\nさらされること／経験 名詞 exposure\n外部の 形容詞 external\n促進する 動詞 facilitate\n基本的な 形容詞 fundamental\n生み出された 動詞（過去・過去分詞） generated\n世代 名詞 generation\n画像／印象 名詞 image\n自由主義の／寛大な 形容詞 liberal\n免許／許可 名詞 licence\n論理 名詞 logic\nわずかな 形容詞 marginal\n医療の 形容詞 medical\n精神の 形容詞 mental\n修正された 形容詞的（modifyの過去分詞） modified\n監視／モニタリング 名詞 monitoring\nネットワーク 名詞 network\n概念 名詞 notion\n目的／目標 名詞 objective\nオリエンテーション 名詞 orientation\n視点 名詞 perspective\n正確な 形容詞 precise\n最も重要な 形容詞 prime\n心理学 名詞 psychology\n追求する 動詞 pursue\n比率 名詞 ratio\n拒否した／却下した 動詞（過去・過去分詞） rejected\n収益 名詞 revenue\n安定 名詞 stability\n様式／スタイル 名詞（複数） styles\n代用／置き換え 名詞 substitution\n持続可能な 形容詞 sustainable\n象徴的な 形容詞 symbolic\n目標／対象 名詞 target\n移行／変化 名詞 transition\n傾向／流行 名詞 trend\n版／バージョン 名詞 version\n福祉 名詞 welfare\n～である一方で 接続詞 whereas`,
+        awl6: `抽象的な 形容詞 abstract\n正確な 形容詞 accurate\n認められた 動詞（過去・過去分詞） acknowledged\n集計する 動詞 aggregate\n配分 名詞 allocation\n割り当てられた 動詞（過去・過去分詞） assigned\n添付された 形容詞的（過去分詞） attached\n著者 名詞 author\n絆／つながり 名詞 bond\n簡潔な 形容詞 brief\n〜できる能力がある 形容詞 capable\n引用された 動詞（過去・過去分詞） cited\n協力的な 形容詞 cooperative\n差別 名詞 discrimination\n表示する 動詞 display\n多様性 名詞 diversity\n領域／ドメイン 名詞 domain\n版 名詞 edition\n強化された 動詞（過去・過去分詞） enhanced\n不動産／財産 名詞 estate\n超える 動詞 exceed\n専門家 名詞 expert\n明確な 形容詞 explicit\n連邦の 形容詞 federal\n料金／手数料 名詞（複数） fees\n柔軟性 名詞 flexibility\nさらに／そのうえ 副詞 furthermore\n性別 名詞 gender\n無視した／無視された 動詞（過去・過去分詞） ignored\n動機づけ／インセンティブ 名詞 incentive\n発生率 名詞 incidence\n組み込まれた 動詞（過去・過去分詞） incorporated\n索引／指数 名詞 index\n抑制／遠慮 名詞 inhibition\n取り組み 名詞（複数） initiatives\n入力／意見 名詞 input\n指示 名詞（複数） instructions\n知能 名詞 intelligence\n間隔 名詞 interval\n講義 名詞 lecture\n移住／移動 名詞 migration\n最小限の 形容詞 minimum\n省（官庁） 名詞 ministry\nやる気／動機 名詞 motivation\n中立の 形容詞 neutral\nそれでも 副詞 nevertheless\n海外へ 副詞 overseas\n前の 形容詞 preceding\n推定／前提 名詞 presumption\n合理的な 形容詞 rational\n回復 名詞 recovery\n録音データ 名詞（複数） recordings\n明らかにした／明らかになった 動詞（過去・過去分詞） revealed\n範囲 名詞 scope\n子会社 名詞 subsidiary\n追跡する／たどる 動詞 trace\n変化／変革 名詞 transformation\n交通／輸送 名詞 transport\n根本的な／基礎にある 形容詞 underlying\n効用／実用性 名詞 utility`,
+        awl7: `適応／改作 名詞 adaptation\n大人 名詞（複数） adults\n主張する／支持する 動詞 advocate\n援助／支援 名詞 aid\n経路／チャンネル 名詞 channel\n化学の 形容詞 chemical\n古典の 形容詞 classical\n包括的な 形容詞 comprehensive\n～から成る 動詞 comprise\n確認した／確定した 動詞（過去・過去分詞） confirmed\n反対の 形容詞 contrary\n変換した／改装した 動詞（過去・過去分詞） converted\nいくつか／一対 名詞 couple\n何十年 名詞（複数） decades\n明確な／確かな 形容詞 definite\n否定する 動詞 deny\n区別／差別化 名詞 differentiation\n処分 名詞 disposal\n活発な／変化の大きい 形容詞 dynamic\n取り除く／排除する 動詞 eliminate\n実証的な 形容詞 empirical\n設備／機器 名詞 equipment\n抜き出す／抽出する 動詞 extract\nファイル 名詞 file\n有限の 形容詞 finite\n基礎／土台 名詞 foundation\n世界的な 形容詞 global\n成績／等級 名詞 grade\n保証する 動詞 guarantee\n階層的な 形容詞 hierarchical\n同一の 形容詞 identical\n思想／イデオロギー 名詞 ideology\n推論された 動詞（inferの過去・過去分詞・“r”2つ） inferred\n革新／新しい工夫 名詞 innovation\n差し込む／挿入する 動詞 insert\n介入／対策 名詞 intervention\n孤立した／単独の 形容詞 isolated\nメディア 名詞（複数） media\n方式／手段 名詞 mode\n考え方の枠組み 名詞 paradigm\n現象 名詞 phenomenon\n最優先事項 名詞 priority\n禁止された 動詞（過去・過去分詞） prohibited\n出版物／発表 名詞 publication\n引用 名詞 quotation\n公表する／発売する 動詞 release\n逆にする／覆す 動詞 reverse\nシミュレーション 名詞 simulation\nただ～だけ／単独で 副詞 solely\nいくぶん 副詞 somewhat\n提出された 動詞（過去・過去分詞） submitted\n連続した 形容詞 successive\n生き残る／乗り切る 動詞 survive\n論文（卒業論文など） 名詞 thesis\n話題／テーマ 名詞 topic\n送信／伝達 名詞 transmission\n最終的に 副詞 ultimately\n独自の／唯一の 形容詞 unique\n目に見える 形容詞 visible\n自発的な／任意の 形容詞 voluntary`,
+        awl8: `放棄する／やめる 動詞 abandon\n伴われた 動詞（accompanyの過去分詞） accompanied\n蓄積 名詞 accumulation\nあいまいな 形容詞 ambiguous\n巻末の補足資料 名詞 appendix\n理解／認識／評価／感謝 名詞 appreciation\n恣意的な／根拠のない 形容詞 arbitrary\n自動的に 副詞 automatically\n偏り／偏見 名詞 bias\n図表／グラフ 名詞 chart\n明確さ 名詞 clarity\n一致／順守 名詞 conformity\n商品／日用品 名詞 commodity\n補完する 動詞 complement\n現代の 形容詞 contemporary\n矛盾 名詞 contradiction\n非常に重要な 形容詞 crucial\n通貨 名詞 currency\n意味する／示す 動詞 denote\n検出された 動詞（過去・過去分詞） detected\n逸脱／ずれ 名詞 deviation\n移動／立ち退き 名詞 displacement\n劇的な 形容詞 dramatic\n最終的に 副詞 eventually\n示す 動詞 exhibit\n搾取／悪用 名詞 exploitation\n変動 名詞（複数） fluctuations\n指針／ガイドライン 名詞（複数） guidelines\n強調された 動詞（過去・過去分詞） highlighted\n暗黙の（反：explicit） 形容詞 implicit\n引き起こされた 動詞（過去・過去分詞） induced\n必然的に 副詞 inevitably\nインフラ 名詞 infrastructure\n検査 名詞 inspection\n強さ／強度 名詞 intensity\n操作／改ざん 名詞 manipulation\n最小化された 動詞（過去・過去分詞） minimised／minimized\n核の 形容詞 nuclear\n埋め合わせる／相殺する 動詞 offset\n段落 名詞 paragraph\n〜に加えて 前置詞／接続詞 plus\n実務家／専門職 名詞（複数） practitioners\n主に／大部分が 副詞 predominantly\n見込み／将来性 名詞 prospect\n根本的な 形容詞 radical\n無作為の 形容詞 random\n強められた 動詞（過去・過去分詞） reinforced\n回復させる／元に戻す 動詞 restore\n修正／改訂 名詞 revision\n予定表／日程 名詞 schedule\n緊張 名詞 tension\n終了／契約解除 名詞 termination\nテーマ 名詞 theme\nそれによって 副詞 thereby\n均一の／統一された 形容詞 uniform\n乗り物／媒体 名詞 vehicle\n〜経由で 前置詞 via\nほとんど／事実上 副詞 virtually\n広範囲にわたる 形容詞 widespread\n視覚の／見た目の 形容詞 visual`,
+        awl9: `調整／適応／宿泊施設 名詞 accommodation\n類似した 形容詞 analogous\n予想された／予期された 動詞（過去・過去分詞）／形容詞 anticipated\n保証／確証 名詞 assurance\n達成された／到達した 動詞（過去・過去分詞） attained\n（on_behalf_ofで）～を代表して／～のために 名詞 behalf\n大部分／かさ 名詞 bulk\n停止する／終わる 動詞（三人称単数） ceases\n一貫性／論理的まとまり 名詞 coherence\n一致する／同時に起こる 動詞 coincide\n開始された／始まった 動詞（過去・過去分詞） commenced\n相容れない／両立しない 形容詞 incompatible\n同時に起こる／並行した 形容詞 concurrent\n限定された／制限された 形容詞 confined\n論争／議論 名詞 controversy\n逆に／反対に 副詞 conversely\n装置／手法 名詞 device\n捧げる／専念する 動詞（過去・過去分詞） devoted\n減少した／弱まった 形容詞 diminished\n歪められた／歪み・歪曲 形容詞／名詞 distorted/distortion\n期間／持続時間 名詞 duration\n侵食／衰退 名詞 erosion\n倫理的な 形容詞 ethical\n形式／構成／書式 名詞 format\n設立された 動詞（過去・過去分詞） founded\n生来の／固有の 形容詞 inherent\n洞察／知見 名詞（複数） insights\n不可欠な／完全な／積分の 形容詞 integral\n中間の／中級の 形容詞 intermediate\n手引書／手動の 名詞／形容詞 manual\n成熟した 形容詞 mature\n仲介／媒介／調停 名詞 mediation\n媒体／手段 名詞 medium\n軍事的な／軍隊 形容詞／名詞 military\n最小限の 形容詞 minimal\n相互の／共通の 形容詞 mutual\n規範／基準 名詞（複数） norms\n重複する 動詞 overlap\n受動的な／消極的な 形容詞 passive\n部分／一部 名詞 portion\n予備の／準備段階の 形容詞 preliminary\n実験手順／規約 名詞 protocol\n質的な 形容詞 qualitative\n洗練する／精製する 動詞 refine\n緩和する／緩和された 動詞（過去・過去分詞） relaxed\n抑制／制限 名詞（複数） restraints\n革命 名詞 revolution\n厳格な／硬い 形容詞 rigid\n経路／道筋 名詞 route\n想定される事態／筋書き 名詞 scenario\n領域／範囲／球体 名詞 sphere\n下位の／従属的な 形容詞 subordinate\n補足の／追加の 形容詞 supplementary\n一時停止された／吊り下げられた 動詞（過去・過去分詞） suspended\n班 名詞 team\n一時的な／暫定的な 形容詞 temporary\n引き起こす／誘発する 動詞 trigger\n統合された／統一された 動詞（過去・過去分詞） unified\n違反／侵害 名詞 violation\n視覚／展望／将来像 名詞 vision`
+    };
+
+    // セレクトボックスが変更されたときの処理
+    function handleListSelect() {
+        const selector = document.getElementById('list-selector');
+        const selectedValue = selector.value;
+        const textarea = document.getElementById('word-input');
+
+        if (selectedValue !== 'custom' && awlData[selectedValue]) {
+            textarea.value = awlData[selectedValue];
+        }
+    }
+
+    let allWords = [];       
+    let currentWords = [];   
+    let wrongWords = [];     
+    let nextWrongWords = []; 
+    let currentIndex = 0;    
+    let correctCount = 0;    
+    let testMode = 'all'; 
+    let isShowingResult = false; 
+    
+    // タイマー用変数
+    let timerInterval = null;
+    let timeLeft = 0;
+
+    // 画面全体でのEnterキーの制御
+    window.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+            if (document.getElementById('quiz-area').style.display === 'block') {
+                e.preventDefault();
+                if (!isShowingResult) {
+                    checkAnswer();
+                } else {
+                    nextQuestion();
+                }
+            }
+        }
+    });
+
+    // 発音を流す関数
+    function speak(text, event) {
+        if (event) {
+            event.stopPropagation();
+            event.preventDefault();
+        }
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-US'; 
+            utterance.rate = 0.9;     
+            window.speechSynthesis.speak(utterance);
+        }
+        document.getElementById('submit-btn').focus();
+    }
+
+    // タイマーカウントダウン処理
+    function startTimer() {
+        clearInterval(timerInterval);
+        const timerEl = document.getElementById('timer');
+        timerEl.style.display = 'block';
+        
+        timeLeft = 210; // 3分30秒 = 210秒
+        updateTimerDisplay();
+
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            updateTimerDisplay();
+
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                alert('タイムアップ！制限時間になりました。');
+                
+                for (let i = currentIndex; i < currentWords.length; i++) {
+                    if (!nextWrongWords.some(w => w.jp === currentWords[i].jp && w.pos === currentWords[i].pos)) {
+                        nextWrongWords.push(currentWords[i]);
+                    }
+                }
+                showResult();
+            }
+        }, 1000);
+    }
+
+    // タイマーの表示更新
+    function updateTimerDisplay() {
+        const minutes = Math.floor(timeLeft / 60);
+        const seconds = timeLeft % 60;
+        const displayMinutes = minutes < 10 ? '0' + minutes : minutes;
+        const displaySeconds = seconds < 10 ? '0' + seconds : seconds;
+        document.getElementById('timer').innerText = `残り時間: ${displayMinutes}:${displaySeconds}`;
+    }
+
+    // テスト開始処理
+    function startTest(mode) {
+        testMode = mode;
+        clearInterval(timerInterval); 
+        document.getElementById('timer').style.display = 'none';
+        
+        if (testMode !== 'retry') {
+            const text = document.getElementById('word-input').value.trim();
+            if (!text) {
+                alert('単語リストを選択するか、入力してください。');
+                return;
+            }
+            
+            allWords = [];
+            const lines = text.split('\n');
+            for (let line of lines) {
+                line = line.trim();
+                if (!line) continue;
+                
+                const parts = line.split(/[\s ]+/);
+                if (parts.length >= 3) {
+                    allWords.push({ jp: parts[0], pos: parts[1], en: parts[2] });
+                }
+            }
+            
+            if (allWords.length === 0) {
+                alert('正しい形式（日本語 品詞 英語）で入力してください。');
+                return;
+            }
+            currentWords = [...allWords];
+            wrongWords = []; 
+        } else {
+            currentWords = [...nextWrongWords];
+            wrongWords = [...nextWrongWords];
+        }
+
+        // シャッフル
+        for (let i = currentWords.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [currentWords[i], currentWords[j]] = [currentWords[j], currentWords[i]];
+        }
+
+        if (testMode === '20') {
+            currentWords = currentWords.slice(0, 20);
+        }
+
+        currentIndex = 0;
+        correctCount = 0;
+        nextWrongWords = []; 
+
+        document.getElementById('setup-area').style.display = 'none';
+        document.getElementById('result-area').style.display = 'none';
+        document.getElementById('quiz-area').style.display = 'block';
+        document.getElementById('global-home-btn').style.display = 'block'; 
+        
+        if (testMode === 'all') document.getElementById('mode-title').innerText = '全単語テスト';
+        if (testMode === '20') document.getElementById('mode-title').innerText = '20問テスト（3分30秒）';
+        if (testMode === 'retry') document.getElementById('mode-title').innerText = '間違えた単語テスト';
+        
+        if (testMode === '20') {
+            startTimer();
+        }
+
+        showQuestion();
+    }
+
+    // 問題を表示
+    function showQuestion() {
+        isShowingResult = false;
+        document.getElementById('progress').innerText = `${currentIndex + 1}問 / 全${currentWords.length}問`;
+        document.getElementById('question-text').innerText = currentWords[currentIndex].jp;
+        document.getElementById('pos-text').innerText = `[${currentWords[currentIndex].pos}]`;
+        
+        const inputEl = document.getElementById('answer-input');
+        inputEl.value = '';
+        inputEl.disabled = false;
+        inputEl.focus();
+        
+        document.getElementById('feedback').innerText = '';
+        document.getElementById('feedback').className = 'feedback';
+        document.getElementById('correct-answer-display').innerText = '';
+        
+        const btn = document.getElementById('submit-btn');
+        btn.innerText = '決定';
+        btn.onclick = checkAnswer;
+    }
+
+    // 正誤判定
+    function checkAnswer() {
+        const userInput = document.getElementById('answer-input').value.trim();
+        const correctAnswer = currentWords[currentIndex].en;
+        const feedbackEl = document.getElementById('feedback');
+        const correctDisplayEl = document.getElementById('correct-answer-display');
+
+        // 「/」や「／」で区切られた複数の正解に対応
+        const possibleAnswers = correctAnswer.split(/[\/／]/).map(a => a.trim().toLowerCase());
+        const isCorrect = possibleAnswers.includes(userInput.toLowerCase());
+
+        if (isCorrect) {
+            correctCount++;
+        } else {
+            if (!nextWrongWords.some(w => w.jp === currentWords[currentIndex].jp && w.pos === currentWords[currentIndex].pos)) {
+                nextWrongWords.push(currentWords[currentIndex]);
+            }
+        }
+
+        if (testMode === '20') {
+            nextQuestion();
+        } else {
+            isShowingResult = true;
+            const isAutoPlay = document.getElementById('auto-play-setting').checked;
+            if (isAutoPlay) {
+                speak(correctAnswer);
+            }
+
+            if (isCorrect) {
+                feedbackEl.innerText = '〇';
+                feedbackEl.className = 'feedback correct';
+                correctDisplayEl.innerHTML = `<span style="color:#2ecc71;">正解！</span> ${correctAnswer} <button class="audio-btn" onclick="speak('${correctAnswer}', event)" title="発音を聴く">🔊</button>`;
+            } else {
+                feedbackEl.innerText = '×';
+                feedbackEl.className = 'feedback incorrect';
+                correctDisplayEl.innerHTML = `<span style="color:#e74c3c;">正解:</span> ${correctAnswer} <button class="audio-btn" onclick="speak('${correctAnswer}', event)" title="発音を聴く">🔊</button>`;
+            }
+
+            document.getElementById('answer-input').disabled = true;
+            const btn = document.getElementById('submit-btn');
+            btn.innerText = '次へ進む';
+            btn.onclick = nextQuestion;
+            btn.focus();
+        }
+    }
+
+    // 次の問題へ
+    function nextQuestion() {
+        currentIndex++;
+        if (currentIndex < currentWords.length) {
+            showQuestion();
+        } else {
+            clearInterval(timerInterval); 
+            showResult();
+        }
+    }
+
+    // 結果の表示
+    function showResult() {
+        clearInterval(timerInterval); 
+        document.getElementById('quiz-area').style.display = 'none';
+        document.getElementById('global-home-btn').style.display = 'none'; 
+        document.getElementById('result-area').style.display = 'block';
+
+        const scoreTextEl = document.getElementById('score-text');
+        const wrongContainer = document.getElementById('wrong-words-container');
+        const wrongListEl = document.getElementById('wrong-words-list');
+        const resRetryBtn = document.getElementById('result-retry-btn');
+        const topRetryBtn = document.getElementById('retry-mode-btn');
+
+        if (testMode !== 'retry') {
+            const score100 = Math.round((correctCount / currentWords.length) * 100);
+            scoreTextEl.innerHTML = `結果：${currentWords.length}問中 ${correctCount}問正解<br><span style="font-size:36px; color:#e74c3c;">${score100}点 / 100点</span>`;
+        } else {
+            scoreTextEl.innerHTML = `間違えた単語テスト結果：<br>${currentWords.length}問中 ${correctCount}問正解！`;
+        }
+
+        wrongListEl.innerHTML = '';
+        if (nextWrongWords.length > 0) {
+            nextWrongWords.forEach(w => {
+                const li = document.createElement('li');
+                li.innerHTML = `${w.jp} [${w.pos}] ： <strong>${w.en}</strong> <button class="audio-btn" onclick="speak('${w.en}', event)">🔊</button>`;
+                wrongListEl.appendChild(li);
+            });
+            wrongContainer.style.display = 'block';
+            resRetryBtn.style.display = 'block'; 
+            topRetryBtn.style.display = 'block'; 
+        } else {
+            wrongContainer.style.display = 'none';
+            resRetryBtn.style.display = 'none';
+            topRetryBtn.style.display = 'none';
+            scoreTextEl.innerHTML += '<br><span style="color:#2ecc71;">全問正解！お見事！</span>';
+        }
+    }
+
+    function backToSetup() {
+        clearInterval(timerInterval); 
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        
+        document.getElementById('quiz-area').style.display = 'none';
+        document.getElementById('result-area').style.display = 'none';
+        document.getElementById('global-home-btn').style.display = 'none';
+        document.getElementById('setup-area').style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
